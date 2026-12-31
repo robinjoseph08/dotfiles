@@ -355,6 +355,35 @@ echo "...done"
 echo
 
 echo
+echo "Setting up the Herdr app..."
+# Only these files are linked. The rest of ~/.config/herdr-app is written by
+# the app itself. The app reads links fine, but it doesn't notice edits made
+# directly to the files here, so restart it (or edit through
+# ~/.config/herdr-app) to pick them up.
+if ! mkdir -p ~/.config/herdr-app/mods; then
+  echo "Could not create ~/.config/herdr-app/mods; leaving the existing config untouched." >&2
+  exit 1
+fi
+for f in keys.json AGENTS.local.md; do
+  if check_file ~/.config/herdr-app/$f; then
+    echo "Copying old Herdr app $f into $OLD_DIR/herdr-app-$f..."
+    cp ~/.config/herdr-app/$f "$OLD_DIR/herdr-app-$f"
+  fi
+  ln -sf "$DOTFILES_DIR/herdr-app/$f" ~/.config/herdr-app/$f
+done
+for mod in "$DOTFILES_DIR"/herdr-app/mods/*/; do
+  name=$(basename "$mod")
+  if [ -d ~/.config/herdr-app/mods/$name ] && [ ! -h ~/.config/herdr-app/mods/$name ]; then
+    echo "Moving old Herdr app mod $name into $OLD_DIR/herdr-app-mod-$name..."
+    rm -rf "$OLD_DIR/herdr-app-mod-$name"
+    mv ~/.config/herdr-app/mods/$name "$OLD_DIR/herdr-app-mod-$name"
+  fi
+  ln -sfn "${mod%/}" ~/.config/herdr-app/mods/$name
+done
+echo "...done"
+echo
+
+echo
 echo "Setting up wktr..."
 setup_wktr_configuration
 echo "...done"
