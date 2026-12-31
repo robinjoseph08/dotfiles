@@ -13,6 +13,8 @@ const PREFIX_LABEL = "`";
 // What `hc keys` sends to the terminal for prefix-prefix.
 const PREFIX_KEY = "`";
 const RESIZE_PX = 40;
+// The prefix works at once; the cheat sheet only shows if you pause this long.
+const HINT_DELAY_MS = 500;
 
 const dir = (direction) => ({ direction });
 
@@ -132,8 +134,12 @@ export default class Prefix extends View {
   init(_props, cx) {
     this.handle = cx.focus_handle();
     this.handle.focus();
-    this.all = false;
     this.mode = "prefix";
+    this.shown = false;
+    cx.timer.after(HINT_DELAY_MS, (cx) => {
+      this.shown = true;
+      cx.notify();
+    });
     // keys.json routes the prefix key here while the popup has focus.
     cx.spawn(async (cx) => {
       for (;;) {
@@ -199,18 +205,24 @@ export default class Prefix extends View {
   render() {
     const t = theme();
     const resize = this.mode === "resize";
+    // The popup has no frame of its own (mod.json), so until the hint shows
+    // this draws nothing while still holding the keyboard.
+    const root = v_flex().id("prefix").size_full().items_start().track_focus(this.handle)
+      .on_key_down((e, cx) => this.key(e, cx));
+    if (!this.shown && !resize) return root;
+
     const heading = resize ? "Resize mode" : "Prefix";
     const hint = resize ? `h j k l or arrows · ${RESIZE_PX}px · any other key exits` : "waiting for a key · Esc cancels";
     const body = resize
       ? v_flex().child(this.row(t, "h j k l", "Move the border left / down / up / right"))
       : h_flex().items_start().gap(24).children(CHEATSHEET.map((col) =>
           v_flex().flex_1().gap(12).children(col.map((g) => this.group(t, g)))));
-    return v_flex().id("prefix").track_focus(this.handle)
-      .on_key_down((e, cx) => this.key(e, cx))
-      .p(14).gap(10).bg(t.popover).text_color(t.foreground).text_size(12)
+    const panel = v_flex().w_full().p(14).gap(10).rounded(8).border(1).border_color(t.border).shadow_lg()
+      .bg(t.popover).text_color(t.foreground).text_size(12)
       .child(h_flex().justify_between()
         .child(div().font_semibold().child(heading))
         .child(div().text_color(t.muted).child(hint)))
       .child(body);
+    return root.child(panel);
   }
 }
